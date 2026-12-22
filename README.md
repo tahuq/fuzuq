@@ -1,94 +1,93 @@
-# fuzuq
+# pupur
 
-Use fuzuq when you want software tag on image metadata to fail loudly in CI instead of quietly in production.
+Written in Python, pupur examines colour codes for readability contrast faults, then signals the outcome through an exact status value.
 
-Software tag checks for image metadata (python, single file, no dependencies)
+pupur: Python checker of contrast between colours
 
+## More docs
 
-## Documentation
+- [Operating it](./USAGE.md)
+- [How it was designed](./DESIGN.md)
 
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about software tag
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/tahuq/fuzuq/releases) and [wiki](https://github.com/tahuq/fuzuq/wiki)
+## Why it exists
 
-## The problem
+In brief, sRGB numbers carry a gamma curve, so a plain mean of two shades comes out too dim. Additionally, opacity is accepted as a fraction up to one or as a percent.
 
-What goes wrong in practice: EXIF date-times have no time zone unless the offset tags are present; and separately, resizing tools often drop metadata silently.
-
-## Quick start
+## Running it
 
 ```sh
-python -m fuzuq sample.exif
+python -m pupur palette.color
 ```
 
-From code:
+Programmatic access:
 
 ```python
-from main import run
+import main
 
-code = run(["--apply", "sample.exif"])
-raise SystemExit(code)
+status = main.run(["--format ndjson", "palette.color"])
+raise SystemExit(status)
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Status values: zero for no issues, one when issues appear, two if reading fails.
 
-## Checks
+## Problems it spots
 
-- GPS coordinates in EXIF are rationals in degrees, minutes and seconds.
-- EXIF orientation means stored pixels may be rotated relative to display.
-- Metadata can leak location and device details when images are shared.
+- HSL lightness is not perceptually uniform; OKLCH is closer.
+- A CSS keyword can name another shade than the X11 word spelled alike.
+- WCAG contrast uses relative luminance, not perceived lightness.
+- Hexadecimal notation exists with three, four, six or eight characters.
 
-## Setup
+## Getting it
 
 ```sh
-pip install git+https://github.com/tahuq/fuzuq
+pip install git+https://github.com/gomyx/pupur
 ```
 
-Zero dependencies; requires Python 3.10 or newer.
+One module, with no packages beyond the bundled library. Requires Python 3.10 at minimum.
 
-## Command-line options
+## Command options
 
-| Option | Effect |
+| Switch | Behaviour |
 |---|---|
-| `--stop` | halt after the first failing check |
-| `--first N` | check only the first N tags |
-| `--no-output` | only the exit status matters |
-| `--json` | emit a JSON array of findings |
-| `--apply` | write fixes to a new file |
+| `--write` | save a repaired copy as <input>.fixed |
+| `--fail-fast` | quit on encountering the earliest problem |
+| `-` | take data from a pipe |
+| `--format ndjson` | print every issue as a separate JSON record |
 
-## Not supported
+## Limits
 
-No automatic repair of broken tags; they are listed instead.
+Speed is secondary to correct, repeatable results.
 
-## Reporting issues
+## Helping out
 
-Open an issue with the smallest tag that shows the problem.
+Should a result seem mistaken, include the file that caused it and nothing more.
 
-## Reference
+## Background on colour
 
-EXIF date-times have no time zone unless the offset tags are present. Resizing tools often drop metadata silently. GPS coordinates in EXIF are rationals in degrees, minutes and seconds. EXIF orientation means stored pixels may be rotated relative to display. Metadata can leak location and device details when images are shared. XMP and IPTC can hold conflicting values for the same field.
+Averaging gamma encoded numbers directly yields muddy, darker mixtures. Transparency can be given in percent form or as a number up to 1. OKLCH tracks human vision better than the HSL channel does. Named CSS colors differ slightly from X11 names with the same spelling. Readability ratios are computed from luminance, not apparent lightness. Valid hex lengths are three, four, six and eight.
 
-## Example run
+## Example report
 
 ```
-[OK] fuzuq tag=1 EXIF date-times have no time zone unless the offset tags are
-[FIXABLE] fuzuq tag=2 resizing tools often drop metadata silently
-[OK] fuzuq tag=3 GPS coordinates in EXIF are rationals in degrees, minutes an
-[OK] fuzuq tag=4 EXIF orientation means stored pixels may be rotated relative
-[WARN] fuzuq tag=5 metadata can leak location and device details when images ar
+pupur <fix> shade 1: a plain mean of gamma encoded numbers is too dim
+pupur <info> shade 2: opacity takes a fraction or a percent figure
+pupur <info> shade 3: OKLCH follows vision better than HSL does
+pupur <ok> shade 4: CSS keywords may differ from like spelled X11 words
+pupur <fix> shade 5: the readability ratio is built on luminance
+pupur <fix> shade 6: hexadecimal notation takes four lengths
+pupur <info> shade 7: gamma curves make naive mixing muddy
+pupur <info> shade 8: transparency may be expressed in two ways
+pupur <fix> shade 9: equal HSL steps do not look equal
 ```
 
-## How it is tested
+## Verification
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Fixtures in tests/ sit beside expected output for each check, and any byte of difference fails. Repairing a defect means adding one more fixture.
 
-## Principles
+## Decisions
 
-Fails closed; options open it up. Stable ordering of results. Unclear input is flagged rather than interpreted.
+Flags only, no config file. It starts out stringent, and options relax it. Where something is unclear, it says so instead of assuming.
 
 ## Releases
 
-- 0.1.0 published as a GitHub release.
+- main: work in progress.
